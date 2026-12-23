@@ -1,0 +1,15 @@
+{
+  "name": "Lumi Glow | Korean Skin Care",
+  "short_name": "Lumi Glow",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f4ead5",
+  "theme_color": "#c59b52",
+  "icons": [
+    {
+      "src": "img/logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
