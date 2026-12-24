@@ -4,7 +4,7 @@ const WORKER_URL = "https://" + WORKER_SUBDOMINIO + ".workers.dev";
 
 const CONFIG = {
   telefonoWhatsApp: "526646660011", // <-- Pon tu número real de WhatsApp
-  metaEnvioGratis: 899,
+  metaEnvioGratis: 1599,
   cupones: {
     "LUMI10": 0.10,
     "PRIMERACOMPRA": 0.15
