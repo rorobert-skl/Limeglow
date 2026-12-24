@@ -388,3 +388,39 @@ nav button.active, nav button:hover { background: var(--surface); color: var(--t
 }
 .promo-btn:hover { background: var(--accent-dark); }
 
+/* ================= ESTADO AGOTADO (STOCK 0) ================= */
+.card.sold-out .card-img-wrap img {
+  opacity: 0.55;
+  filter: grayscale(40%);
+}
+
+.badge-soldout {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: #333333;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 4px;
+  letter-spacing: 0.5px;
+}
+
+.stock-tag.out {
+  color: #b91c1c;
+  font-weight: 700;
+}
+
+.btn-add:disabled,
+.modal-add-btn:disabled {
+  background: #cccccc;
+  color: #666666;
+  cursor: not-allowed;
+}
+
+.btn-add:disabled:hover,
+.modal-add-btn:disabled:hover {
+  background: #cccccc;
+}
+

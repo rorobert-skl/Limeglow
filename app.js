@@ -94,13 +94,19 @@ function renderProducts() {
   });
 
   grid.innerHTML = filtrados.map(p => {
-    const tieneDescuento = p.precioAnterior > p.precio;
+    const agotado = p.stock <= 0;
+    const tieneDescuento = !agotado && p.precioAnterior > p.precio;
     const off = tieneDescuento ? Math.round((1 - p.precio / p.precioAnterior) * 100) : 0;
 
+    let textoStock = "Disponible";
+    if (agotado) textoStock = "Agotado";
+    else if (p.stock <= 3) textoStock = `¡Solo quedan ${p.stock} en stock!`;
+
     return `
-      <div class="card">
+      <div class="card ${agotado ? 'sold-out' : ''}">
         <div class="card-img-wrap" onclick="openProductModal(${p.id})">
           ${tieneDescuento ? `<span class="badge-off">${off}% OFF</span>` : ''}
+          ${agotado ? `<span class="badge-soldout">AGOTADO</span>` : ''}
           <img src="${p.img}" alt="${p.nombre}" loading="lazy">
         </div>
         <div class="card-body">
@@ -108,14 +114,17 @@ function renderProducts() {
           <div class="card-title" onclick="openProductModal(${p.id})">${p.nombre}</div>
           <div class="price-row">
             <span class="price-now">$${p.precio.toFixed(2)}</span>
-            ${tieneDescuento ? `<span class="price-old">$${p.precioAnterior.toFixed(2)}</span>` : ''}
+            ${p.precioAnterior > p.precio ? `<span class="price-old">$${p.precioAnterior.toFixed(2)}</span>` : ''}
           </div>
-          <div class="stock-tag">${p.stock <= 3 ? `¡Solo quedan ${p.stock} en stock!` : 'Disponible'}</div>
-          <button class="btn-add" onclick="addToCart(${p.id}, 1)">Comprar</button>
+          <div class="stock-tag ${agotado ? 'out' : ''}">${textoStock}</div>
+          <button class="btn-add" ${agotado ? 'disabled' : `onclick="addToCart(${p.id}, 1)"`}>
+            ${agotado ? 'Sin stock' : 'Comprar'}
+          </button>
         </div>
       </div>`;
   }).join("");
 }
+
 // ================= MODAL DETALLE DE PRODUCTO =================
 function openProductModal(id) {
   const prod = PRODUCTOS.find(p => p.id === id);
@@ -124,7 +133,8 @@ function openProductModal(id) {
   modalProductoActual = prod;
   modalCantidad = 1;
 
-  const tieneDescuento = prod.precioAnterior > prod.precio;
+  const agotado = prod.stock <= 0;
+  const tieneDescuento = !agotado && prod.precioAnterior > prod.precio;
   const off = tieneDescuento ? Math.round((1 - prod.precio / prod.precioAnterior) * 100) : 0;
   const ahorro = tieneDescuento ? prod.precioAnterior - prod.precio : 0;
 
@@ -132,16 +142,29 @@ function openProductModal(id) {
   document.getElementById("modalCat").innerText = prod.categoria;
   document.getElementById("modalTitle").innerText = prod.nombre;
   document.getElementById("modalPriceNow").innerText = `$${prod.precio.toFixed(2)}`;
-  document.getElementById("modalPriceOld").innerText = tieneDescuento ? `$${prod.precioAnterior.toFixed(2)}` : "";
+  document.getElementById("modalPriceOld").innerText = prod.precioAnterior > prod.precio ? `$${prod.precioAnterior.toFixed(2)}` : "";
   document.getElementById("modalOff").style.display = tieneDescuento ? "inline-block" : "none";
   document.getElementById("modalOff").innerText = `${off}% OFF`;
   document.getElementById("modalSavings").style.display = tieneDescuento ? "block" : "none";
   document.getElementById("modalSavings").innerText = `Ahorras: $${ahorro.toFixed(2)}`;
-  document.getElementById("modalStock").innerText = prod.stock <= 3 ? `¡Solo quedan ${prod.stock} en stock!` : `En stock (${prod.stock} disponibles)`;
-  document.getElementById("modalQtyValue").innerText = modalCantidad;
+
+  const stockEl = document.getElementById("modalStock");
+  if (agotado) {
+    stockEl.innerText = "❌ Agotado temporalmente";
+    stockEl.style.color = "#b91c1c";
+  } else {
+    stockEl.innerText = prod.stock <= 3 ? `¡Solo quedan ${prod.stock} en stock!` : `En stock (${prod.stock} disponibles)`;
+    stockEl.style.color = "#c05621";
+  }
+
+  document.getElementById("modalQtyValue").innerText = agotado ? 0 : modalCantidad;
   document.getElementById("modalDesc").innerText = prod.descripcion;
 
-  document.getElementById("modalAddBtn").onclick = () => {
+  const addBtn = document.getElementById("modalAddBtn");
+  addBtn.disabled = agotado;
+  addBtn.innerText = agotado ? "Sin stock" : "Agregar al carrito";
+  addBtn.onclick = () => {
+    if (agotado) return;
     addToCart(prod.id, modalCantidad);
     closeProductModal();
   };
@@ -149,6 +172,7 @@ function openProductModal(id) {
   document.getElementById("productModal").classList.add("open");
   trackEvent("3_ver_detalle_producto", prod.nombre);
 }
+
 
 function changeModalQty(delta) {
   if (!modalProductoActual) return;
