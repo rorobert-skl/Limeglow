@@ -1,6 +1,6 @@
 :root {
   --bg: #ffffff;
-  --cream: #f4ead5;       /* Tono crema del nuevo logo */
+  --cream: #f9f3e6;       /* Tono crema del nuevo logo */
   --surface: #fcfaf7;
   --text: #222222;
   --muted: #777777;
@@ -350,3 +350,41 @@ nav button.active, nav button:hover { background: var(--surface); color: var(--t
   position: sticky;
   top: 0;
 }
+/* ================= BANNER PROMOCIONAL ================= */
+.promo-banner {
+  background: linear-gradient(135deg, #f9f3e6 0%, #efe2c6 100%);
+  border: 1px solid #e5d5b3;
+  border-radius: 12px;
+  padding: 24px 28px;
+  margin-bottom: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.promo-badge {
+  display: inline-block;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 20px;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.promo-banner h3 { font-size: 22px; margin-bottom: 6px; color: var(--text); }
+.promo-banner p { font-size: 14px; color: #5c5346; }
+.promo-btn {
+  background: var(--text);
+  color: #fff;
+  border: none;
+  padding: 11px 22px;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.promo-btn:hover { background: var(--accent-dark); }
+

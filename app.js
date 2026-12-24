@@ -437,7 +437,31 @@ document.getElementById("searchInput").addEventListener("input", (e) => {
   renderProducts();
 });
 
+async function cargarBannerDesdeSheets() {
+  try {
+    const res = await fetch(`${CONFIG.workerApi}?tipo=banner`);
+    if (!res.ok) return;
+    const b = await res.json();
+    const box = document.getElementById("promoBanner");
+
+    if (b.activo === "SI" && box) {
+      box.innerHTML = `
+        <div class="promo-banner">
+          <div>
+            ${b.etiqueta ? `<span class="promo-badge">${b.etiqueta}</span>` : ""}
+            <h3>${b.titulo}</h3>
+            <p>${b.subtitulo}</p>
+          </div>
+          <button class="promo-btn" onclick="filterCategory('${b.categoriaFiltro}')">Ver promoción</button>
+        </div>
+      `;
+    }
+  } catch (err) {}
+}
+
+
 trackEvent("0_visita_tienda", "Entró a la tienda");
 updateCartUI();
 switchTab("inicio");
 cargarCatalogoDesdeSheets();
+cargarBannerDesdeSheets();
