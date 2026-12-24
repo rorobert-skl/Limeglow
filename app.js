@@ -37,10 +37,10 @@ function trackEvent(paso, detalle = "") {
   logs.push(evento);
   localStorage.setItem("store_analytics", JSON.stringify(logs));
 
-  if (CONFIG.webhookAnalitica) {
-    fetch(CONFIG.webhookAnalitica, {
+  if (CONFIG.workerApi) {
+    fetch(CONFIG.workerApi, {
       method: "POST",
-      mode: "no-cors",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(evento)
     }).catch(() => {});
   }
@@ -255,6 +255,12 @@ function toggleCart(open) {
   if (open) trackEvent("5_abrir_carrito", "Revisión de carrito");
 }
 
+function abrirChatWA(texto) {
+  const base = "https://" + "wa.me/";
+  const url = base + CONFIG.telefonoWhatsApp + "?text=" + encodeURIComponent(texto);
+  window.open(url, "_blank");
+}
+
 function sendWhatsApp() {
   if (carrito.length === 0) return alert("Agrega al menos un producto al carrito.");
   let msg = "Hola! Me gustaría hacer el siguiente pedido:\n\n";
@@ -270,13 +276,11 @@ function sendWhatsApp() {
   trackEvent("7_pedido_whatsapp_enviado", `Total: $${total.toFixed(2)}`);
   abrirChatWA(msg);
 }
-
 // ================= CONTACTO Y BOTÓN FLOTANTE =================
 function openDirectWhatsApp() {
   trackEvent("clic_boton_flotante_wa", "Consulta rápida");
   abrirChatWA("Hola Lumi Glow! Me gustaría hacer una consulta sobre sus productos.");
 }
-
 
 function sendContactForm(e) {
   e.preventDefault();
@@ -286,7 +290,6 @@ function sendContactForm(e) {
   trackEvent("enviar_formulario_contacto", nombre);
   abrirChatWA(`Hola Lumi Glow! Soy *${nombre}*.\n\n${mensaje}`);
 }
-
 
 // ================= PANEL SECRETO DE ESTADÍSTICAS =================
 let logoClicks = 0;
@@ -307,7 +310,6 @@ if (logoEl) {
   });
 }
 
-
 document.addEventListener("keydown", (e) => {
   if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "e") {
     e.preventDefault();
@@ -316,16 +318,33 @@ document.addEventListener("keydown", (e) => {
 });
 
 async function openStatsModal() {
+  let pin = sessionStorage.getItem("lumi_admin_pin");
+  if (!pin) {
+    pin = prompt("🔐 Ingresa el PIN de administrador de Lumi Glow:");
+    if (!pin) return;
+  }
+
   document.getElementById("statsModal").classList.add("open");
-  document.getElementById("statsKpis").innerHTML = `<p style="text-align:center; width:100%;">⏳ Cargando datos de todos los dispositivos...</p>`;
+  document.getElementById("statsKpis").innerHTML = `<p style="text-align:center; width:100%;">⏳ Verificando PIN y descargando datos...</p>`;
 
   let logs = JSON.parse(localStorage.getItem("store_analytics") || "[]");
 
-  // Si conectaste Google Sheets, descarga el historial global de todos los visitantes
-  if (CONFIG.webhookAnalitica) {
+  if (CONFIG.workerApi) {
     try {
-      const res = await fetch(CONFIG.webhookAnalitica);
-      logs = await res.json();
+      const res = await fetch(`${CONFIG.workerApi}?tipo=analitica`, {
+        headers: { "x-admin-pin": pin }
+      });
+
+      if (res.status === 401) {
+        sessionStorage.removeItem("lumi_admin_pin");
+        closeStatsModal();
+        return alert("❌ PIN incorrecto. Acceso denegado.");
+      }
+
+      if (res.ok) {
+        sessionStorage.setItem("lumi_admin_pin", pin);
+        logs = await res.json();
+      }
     } catch (err) {
       console.log("Usando respaldo local:", err);
     }
@@ -347,11 +366,9 @@ async function openStatsModal() {
     <div class="kpi-card"><div class="kpi-num">${pedidosEnviados}</div><div class="kpi-label">Pedidos WhatsApp</div></div>
   `;
 
-
-
   const statsPorProducto = {};
   logs.forEach(l => {
-    const nombreLimpio = l.detalle.replace(/^\d+x\s/, "");
+    const nombreLimpio = String(l.detalle || "").replace(/^\d+x\s/, "");
     if (l.paso === "3_ver_detalle_producto") {
       if (!statsPorProducto[nombreLimpio]) statsPorProducto[nombreLimpio] = { vistas: 0, carrito: 0 };
       statsPorProducto[nombreLimpio].vistas++;
@@ -383,8 +400,6 @@ async function openStatsModal() {
       </tr>
     `;
   }).join("");
-
-  document.getElementById("statsModal").classList.add("open");
 }
 
 function closeStatsModal() {
@@ -398,22 +413,31 @@ function clearAnalytics() {
   }
 }
 
-// ================= INICIALIZACIÓN =================
+// ================= CARGA DE CATÁLOGO E INICIALIZACIÓN =================
+async function cargarCatalogoDesdeSheets() {
+  const grid = document.getElementById("productGrid");
+  grid.innerHTML = `<p style="text-align:center; grid-column: 1/-1; padding: 40px; color: #777;">✨ Cargando catálogo actualizado...</p>`;
+
+  try {
+    const res = await fetch(`${CONFIG.workerApi}?tipo=productos`);
+    if (res.ok) {
+      PRODUCTOS = await res.json();
+      initCategories();
+      renderProducts();
+    } else {
+      grid.innerHTML = `<p style="text-align:center; grid-column: 1/-1; color: #b91c1c;">No se pudo cargar el catálogo.</p>`;
+    }
+  } catch (err) {
+    grid.innerHTML = `<p style="text-align:center; grid-column: 1/-1; color: #b91c1c;">Error de conexión con el servidor.</p>`;
+  }
+}
+
 document.getElementById("searchInput").addEventListener("input", (e) => {
   if (e.target.value.trim()) switchTab("productos");
   renderProducts();
 });
 
 trackEvent("0_visita_tienda", "Entró a la tienda");
-initCategories();
-renderProducts();
 updateCartUI();
 switchTab("inicio");
-
-// Helper para construir enlaces de WhatsApp sin errores
-function abrirChatWA(texto) {
-  const base = "https://" + "wa.me/";
-  const url = base + CONFIG.telefonoWhatsApp + "?text=" + encodeURIComponent(texto);
-  window.open(url, "_blank");
-}
-
+cargarCatalogoDesdeSheets();
