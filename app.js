@@ -315,12 +315,23 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-function openStatsModal() {
-  const logs = JSON.parse(localStorage.getItem("store_analytics") || "[]");
+async function openStatsModal() {
+  document.getElementById("statsModal").classList.add("open");
+  document.getElementById("statsKpis").innerHTML = `<p style="text-align:center; width:100%;">⏳ Cargando datos de todos los dispositivos...</p>`;
 
-    // Contar cuántos clientes distintos (CLI-XXXX) han entrado
+  let logs = JSON.parse(localStorage.getItem("store_analytics") || "[]");
+
+  // Si conectaste Google Sheets, descarga el historial global de todos los visitantes
+  if (CONFIG.webhookAnalitica) {
+    try {
+      const res = await fetch(CONFIG.webhookAnalitica);
+      logs = await res.json();
+    } catch (err) {
+      console.log("Usando respaldo local:", err);
+    }
+  }
+
   const clientesUnicos = new Set(logs.map(l => l.sesion)).size;
-
   const vistasProductos = logs.filter(l => l.paso === "pestana_productos").length;
   const detallesVistos = logs.filter(l => l.paso === "3_ver_detalle_producto").length;
   const agregadosCarrito = logs.filter(l => l.paso === "4_agregar_carrito").length;
@@ -335,6 +346,7 @@ function openStatsModal() {
     <div class="kpi-card"><div class="kpi-num">${carritosAbiertos}</div><div class="kpi-label">Vieron su Carrito</div></div>
     <div class="kpi-card"><div class="kpi-num">${pedidosEnviados}</div><div class="kpi-label">Pedidos WhatsApp</div></div>
   `;
+
 
 
   const statsPorProducto = {};

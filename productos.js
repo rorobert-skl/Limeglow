@@ -1,11 +1,11 @@
 const CONFIG = {
-  telefonoWhatsApp: "526640000000",
-  metaEnvioGratis: 899,
+  telefonoWhatsApp: "526646660011",
+  metaEnvioGratis: 1599,
   cupones: {
     "LUMI10": 0.10,
     "PRIMERACOMPRA": 0.15
   },
-  webhookAnalitica: ""
+  webhookAnalitica: "https://script.google.com/macros/s/AKfycbwZrqUrsxneudx3ehLtdMT-MwzLzXIiw4waImrZUFRImMBw6v5m6cYh91Mip9WrL88shg/exec"
 };
 
 const PRODUCTOS = [
