@@ -1,5 +1,5 @@
 // Armamos la URL de tu Worker por partes para que nunca se corte
-const WORKER_SUBDOMINIO = "lumi-glow-api.rorobert.workers"; // <-- Cambia por el subdominio de tu Worker
+const WORKER_SUBDOMINIO = "lumi-glow-api.rorobert"; // <-- Cambia por el subdominio de tu Worker
 const WORKER_URL = "https://" + WORKER_SUBDOMINIO + ".workers.dev";
 
 const CONFIG = {
