@@ -3,7 +3,7 @@ const WORKER_SUBDOMINIO = "lumi-glow-api.rorobert"; // <-- Cambia por el subdomi
 const WORKER_URL = "https://" + WORKER_SUBDOMINIO + ".workers.dev";
 
 const CONFIG = {
-  telefonoWhatsApp: "526640000000", // <-- Pon tu número real de WhatsApp
+  telefonoWhatsApp: "526646660011", // <-- Pon tu número real de WhatsApp
   metaEnvioGratis: 899,
   cupones: {
     "LUMI10": 0.10,
