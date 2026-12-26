@@ -1,7 +1,10 @@
 let carrito = [];
 let categoriaActual = "Todos";
+let marcasSeleccionadas = new Set();
 let descuentoActual = 0;
 let cuponNombre = "";
+let costoEnvio = 0;
+let cpCalculado = "";
 let modalProductoActual = null;
 let modalCantidad = 1;
 
@@ -31,8 +34,6 @@ function trackEvent(paso, detalle = "") {
     itemsEnCarrito: carrito.reduce((acc, i) => acc + i.qty, 0)
   };
 
-  console.log("📊 Track:", evento);
-
   const logs = JSON.parse(localStorage.getItem("store_analytics") || "[]");
   logs.push(evento);
   localStorage.setItem("store_analytics", JSON.stringify(logs));
@@ -46,53 +47,111 @@ function trackEvent(paso, detalle = "") {
   }
 }
 
-// ================= NAVEGACIÓN ENTRE PESTAÑAS =================
+// ================= MENÚS Y PESTAÑAS =================
+function toggleMobileMenu(open) {
+  document.getElementById("mobileMenuOverlay").classList.toggle("open", open);
+  document.getElementById("mobileMenuDrawer").classList.toggle("open", open);
+}
+
+function toggleFilterDrawer(open) {
+  document.getElementById("filterOverlay").classList.toggle("open", open);
+  document.getElementById("filtersSidebar").classList.toggle("open", open);
+}
+
 function switchTab(tab) {
-  const viewInicio = document.getElementById("viewInicio");
-  const viewProductos = document.getElementById("viewProductos");
-  const viewContacto = document.getElementById("viewContacto");
+  document.getElementById("viewInicio").style.display = tab === "inicio" ? "flex" : "none";
+  document.getElementById("viewProductos").style.display = tab === "productos" ? "block" : "none";
+  document.getElementById("viewContacto").style.display = tab === "contacto" ? "block" : "none";
 
-  const tabInicio = document.getElementById("tabInicio");
-  const tabProductos = document.getElementById("tabProductos");
-  const tabContacto = document.getElementById("tabContacto");
-
-  viewInicio.style.display = tab === "inicio" ? "flex" : "none";
-  viewProductos.style.display = tab === "productos" ? "block" : "none";
-  viewContacto.style.display = tab === "contacto" ? "block" : "none";
-
-  tabInicio.classList.toggle("active", tab === "inicio");
-  tabProductos.classList.toggle("active", tab === "productos");
-  tabContacto.classList.toggle("active", tab === "contacto");
+  document.getElementById("tabInicio").classList.toggle("active", tab === "inicio");
+  document.getElementById("tabProductos").classList.toggle("active", tab === "productos");
+  document.getElementById("tabContacto").classList.toggle("active", tab === "contacto");
 
   trackEvent(`pestana_${tab}`, tab);
 }
 
-function initCategories() {
+// ================= FILTROS ESTILO BARI GLOW =================
+function initFilters() {
   const cats = ["Todos", ...new Set(PRODUCTOS.map(p => p.categoria))];
-  const nav = document.getElementById("categoryNav");
-  nav.innerHTML = cats.map(c =>
+
+  // Menú superior PC
+  document.getElementById("categoryNav").innerHTML = cats.map(c =>
     `<button class="${c === categoriaActual ? 'active' : ''}" onclick="filterCategory('${c}')">${c}</button>`
   ).join("");
+
+  // Menú lateral móvil (3 rayitas)
+  document.getElementById("mobileCategoryList").innerHTML = cats.filter(c => c !== "Todos").map(c =>
+    `<button onclick="filterCategory('${c}'); toggleMobileMenu(false)">${c}</button>`
+  ).join("");
+
+  // Sidebar Categorías con contador
+  document.getElementById("sidebarCategories").innerHTML = cats.map(c => {
+    const count = c === "Todos" ? PRODUCTOS.length : PRODUCTOS.filter(p => p.categoria === c).length;
+    return `<li><button class="${c === categoriaActual ? 'active' : ''}" onclick="filterCategory('${c}'); toggleFilterDrawer(false)"><span>${c}</span><span>(${count})</span></button></li>`;
+  }).join("");
+
+  // Sidebar Marcas con casillas
+  const marcas = [...new Set(PRODUCTOS.map(p => p.marca).filter(Boolean))].sort();
+  document.getElementById("sidebarBrands").innerHTML = marcas.map(m => {
+    const count = PRODUCTOS.filter(p => p.marca === m).length;
+    const checked = marcasSeleccionadas.has(m) ? "checked" : "";
+    return `
+      <label class="brand-check">
+        <input type="checkbox" value="${m}" ${checked} onchange="toggleBrandFilter('${m}')">
+        <span>${m} (${count})</span>
+      </label>`;
+  }).join("");
+}
+
+function toggleBrandFilter(marca) {
+  if (marcasSeleccionadas.has(marca)) marcasSeleccionadas.delete(marca);
+  else marcasSeleccionadas.add(marca);
+  renderProducts();
 }
 
 function filterCategory(cat) {
   categoriaActual = cat;
   switchTab("productos");
-  document.getElementById("catalogTitle").innerText = cat === "Todos" ? "Todos los Productos" : cat;
-  initCategories();
+  document.getElementById("catalogTitle").innerText = cat === "Todos" ? "Productos" : cat;
+  document.getElementById("breadcrumbText").innerText = cat === "Todos" ? "Inicio > Productos" : `Inicio > Productos > ${cat}`;
+  initFilters();
   renderProducts();
+}
+
+function resetAllFilters() {
+  categoriaActual = "Todos";
+  marcasSeleccionadas.clear();
+  document.getElementById("minPriceInput").value = "";
+  document.getElementById("maxPriceInput").value = "";
+  document.getElementById("searchInput").value = "";
+  filterCategory("Todos");
+  toggleFilterDrawer(false);
 }
 
 function renderProducts() {
   const query = document.getElementById("searchInput").value.toLowerCase();
-  const grid = document.getElementById("productGrid");
+  const minP = parseFloat(document.getElementById("minPriceInput").value) || 0;
+  const maxP = parseFloat(document.getElementById("maxPriceInput").value) || Infinity;
+  const orden = document.getElementById("sortSelect").value;
 
-  const filtrados = PRODUCTOS.filter(p => {
+  let filtrados = PRODUCTOS.filter(p => {
     const matchCat = categoriaActual === "Todos" || p.categoria === categoriaActual;
-    const matchText = p.nombre.toLowerCase().includes(query);
-    return matchCat && matchText;
+    const matchBrand = marcasSeleccionadas.size === 0 || marcasSeleccionadas.has(p.marca);
+    const matchPrice = p.precio >= minP && p.precio <= maxP;
+    const matchText = p.nombre.toLowerCase().includes(query) || (p.marca && p.marca.toLowerCase().includes(query));
+    return matchCat && matchBrand && matchPrice && matchText;
   });
 
+  // Ordenar productos
+  if (orden === "az") filtrados.sort((a, b) => a.nombre.localeCompare(b.nombre));
+  else if (orden === "za") filtrados.sort((a, b) => b.nombre.localeCompare(a.nombre));
+  else if (orden === "price-asc") filtrados.sort((a, b) => a.precio - b.precio);
+  else if (orden === "price-desc") filtrados.sort((a, b) => b.precio - a.precio);
+  else if (orden === "newest") filtrados.sort((a, b) => b.id - a.id);
+
+  document.getElementById("productCounter").innerText = `${filtrados.length} productos`;
+
+  const grid = document.getElementById("productGrid");
   grid.innerHTML = filtrados.map(p => {
     const agotado = p.stock <= 0;
     const tieneDescuento = !agotado && p.precioAnterior > p.precio;
@@ -100,17 +159,19 @@ function renderProducts() {
 
     let textoStock = "Disponible";
     if (agotado) textoStock = "Agotado";
+    else if (p.stock === 1) textoStock = "¡Última unidad!";
     else if (p.stock <= 3) textoStock = `¡Solo quedan ${p.stock} en stock!`;
 
     return `
       <div class="card ${agotado ? 'sold-out' : ''}">
         <div class="card-img-wrap" onclick="openProductModal(${p.id})">
           ${tieneDescuento ? `<span class="badge-off">${off}% OFF</span>` : ''}
+          ${p.destacado === "SI" && !agotado ? `<span class="badge-featured">Destacado</span>` : ''}
           ${agotado ? `<span class="badge-soldout">AGOTADO</span>` : ''}
           <img src="${p.img}" alt="${p.nombre}" loading="lazy">
         </div>
         <div class="card-body">
-          <div class="card-cat">${p.categoria}</div>
+          <div class="card-cat">${p.marca ? `${p.marca} • ` : ''}${p.categoria}</div>
           <div class="card-title" onclick="openProductModal(${p.id})">${p.nombre}</div>
           <div class="price-row">
             <span class="price-now">$${p.precio.toFixed(2)}</span>
@@ -124,7 +185,6 @@ function renderProducts() {
       </div>`;
   }).join("");
 }
-
 // ================= MODAL DETALLE DE PRODUCTO =================
 function openProductModal(id) {
   const prod = PRODUCTOS.find(p => p.id === id);
@@ -139,7 +199,7 @@ function openProductModal(id) {
   const ahorro = tieneDescuento ? prod.precioAnterior - prod.precio : 0;
 
   document.getElementById("modalImg").src = prod.img;
-  document.getElementById("modalCat").innerText = prod.categoria;
+  document.getElementById("modalCat").innerText = `${prod.marca ? prod.marca + ' • ' : ''}${prod.categoria}`;
   document.getElementById("modalTitle").innerText = prod.nombre;
   document.getElementById("modalPriceNow").innerText = `$${prod.precio.toFixed(2)}`;
   document.getElementById("modalPriceOld").innerText = prod.precioAnterior > prod.precio ? `$${prod.precioAnterior.toFixed(2)}` : "";
@@ -153,7 +213,7 @@ function openProductModal(id) {
     stockEl.innerText = "❌ Agotado temporalmente";
     stockEl.style.color = "#b91c1c";
   } else {
-    stockEl.innerText = prod.stock <= 3 ? `¡Solo quedan ${prod.stock} en stock!` : `En stock (${prod.stock} disponibles)`;
+    stockEl.innerText = prod.stock === 1 ? "¡Última unidad disponible!" : `En stock (${prod.stock} disponibles)`;
     stockEl.style.color = "#c05621";
   }
 
@@ -173,7 +233,6 @@ function openProductModal(id) {
   trackEvent("3_ver_detalle_producto", prod.nombre);
 }
 
-
 function changeModalQty(delta) {
   if (!modalProductoActual) return;
   const nueva = modalCantidad + delta;
@@ -183,19 +242,15 @@ function changeModalQty(delta) {
   }
 }
 
-function closeProductModal() {
-  document.getElementById("productModal").classList.remove("open");
-}
+function closeProductModal() { document.getElementById("productModal").classList.remove("open"); }
+function closeModalOnBg(e) { if (e.target.id === "productModal") closeProductModal(); }
 
-function closeModalOnBg(e) {
-  if (e.target.id === "productModal") closeProductModal();
-}
-
-// ================= CARRITO Y WHATSAPP =================
+// ================= CARRITO, CÁLCULO DE ENVÍO Y WHATSAPP =================
 function addToCart(id, cantidad = 1) {
   const prod = PRODUCTOS.find(p => p.id === id);
-  const item = carrito.find(i => i.id === id);
+  if (!prod || prod.stock <= 0) return;
 
+  const item = carrito.find(i => i.id === id);
   if (item) {
     if (item.qty + cantidad <= prod.stock) item.qty += cantidad;
     else return alert(`Solo hay ${prod.stock} unidades disponibles en stock.`);
@@ -216,6 +271,23 @@ function changeQty(id, delta) {
 
   if (nuevaCant <= 0) carrito.splice(idx, 1);
   else if (nuevaCant <= prod.stock) carrito[idx].qty = nuevaCant;
+  updateCartUI();
+}
+
+function calcularEnvioCP() {
+  const cp = document.getElementById("cpInput").value.trim();
+  if (!/^\d{5}$/.test(cp)) {
+    return alert("Por favor ingresa un Código Postal válido de 5 dígitos.");
+  }
+  cpCalculado = cp;
+  // Tijuana (CP 22000-22699) envío local $80, resto de México $160
+  if (cp.startsWith("22")) {
+    costoEnvio = 80;
+    document.getElementById("shippingResultText").innerText = `📍 Entrega local Tijuana (CP ${cp}): $80.00 MXN`;
+  } else {
+    costoEnvio = 160;
+    document.getElementById("shippingResultText").innerText = `📦 Envío Nacional Estándar (CP ${cp}): $160.00 MXN`;
+  }
   updateCartUI();
 }
 
@@ -259,15 +331,29 @@ function updateCartUI() {
 
   const subtotal = carrito.reduce((acc, i) => acc + (i.precio * i.qty), 0);
   const descuento = subtotal * descuentoActual;
-  const total = subtotal - descuento;
+  const subtotalConDesc = subtotal - descuento;
 
+  // Si supera la meta de envío gratis, el envío pasa a $0
+  const envioFinal = subtotalConDesc >= CONFIG.metaEnvioGratis ? 0 : costoEnvio;
+  const total = subtotalConDesc + envioFinal;
+
+  document.getElementById("headerCartTotal").innerText = `$${total.toFixed(2)}`;
   document.getElementById("subtotalText").innerText = `$${subtotal.toFixed(2)}`;
+
+  const shipRow = document.getElementById("shippingCostRow");
+  if (cpCalculado && carrito.length > 0) {
+    shipRow.style.display = "flex";
+    document.getElementById("shippingCostText").innerText = envioFinal === 0 ? "¡GRATIS!" : `$${envioFinal.toFixed(2)}`;
+  } else {
+    shipRow.style.display = "none";
+  }
+
   document.getElementById("discountRow").style.display = descuento > 0 ? "flex" : "none";
   document.getElementById("discountText").innerText = `-$${descuento.toFixed(2)}`;
   document.getElementById("totalText").innerText = `$${total.toFixed(2)} MXN`;
 
-  const faltante = Math.max(0, CONFIG.metaEnvioGratis - total);
-  const pct = Math.min(100, (total / CONFIG.metaEnvioGratis) * 100);
+  const faltante = Math.max(0, CONFIG.metaEnvioGratis - subtotalConDesc);
+  const pct = Math.min(100, (subtotalConDesc / CONFIG.metaEnvioGratis) * 100);
   document.getElementById("shippingBar").innerHTML = faltante === 0
     ? `🎉 <strong>¡Genial! Tienes envío gratis</strong><div class="progress-track"><div class="progress-fill" style="width:100%"></div></div>`
     : `Estás a <strong>$${faltante.toFixed(2)}</strong> de tener envío gratis<div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>`;
@@ -281,26 +367,30 @@ function toggleCart(open) {
 
 function abrirChatWA(texto) {
   const base = "https://" + "wa.me/";
-  const url = base + CONFIG.telefonoWhatsApp + "?text=" + encodeURIComponent(texto);
-  window.open(url, "_blank");
+  window.open(base + CONFIG.telefonoWhatsApp + "?text=" + encodeURIComponent(texto), "_blank");
 }
 
 function sendWhatsApp() {
   if (carrito.length === 0) return alert("Agrega al menos un producto al carrito.");
-  let msg = "Hola! Me gustaría hacer el siguiente pedido:\n\n";
+  let msg = "Hola Lumi Glow! Me gustaría iniciar mi compra:\n\n";
   carrito.forEach(i => {
     msg += `• ${i.qty}x ${i.nombre} ($${(i.precio * i.qty).toFixed(2)})\n`;
   });
 
   const subtotal = carrito.reduce((acc, i) => acc + (i.precio * i.qty), 0);
-  const total = subtotal - (subtotal * descuentoActual);
-  if (descuentoActual > 0) msg += `\n🏷️ Cupón: ${cuponNombre} (-${descuentoActual * 100}%)`;
-  msg += `\n💰 *Total: $${total.toFixed(2)} MXN*\n\n¿Me confirmas disponibilidad y datos de pago/envío?`;
+  const descuento = subtotal * descuentoActual;
+  const subtotalConDesc = subtotal - descuento;
+  const envioFinal = subtotalConDesc >= CONFIG.metaEnvioGratis ? 0 : costoEnvio;
+  const total = subtotalConDesc + envioFinal;
+
+  if (descuento > 0) msg += `\n🏷️ Cupón: ${cuponNombre} (-$${descuento.toFixed(2)})`;
+  if (cpCalculado) msg += `\n📦 Envío a CP ${cpCalculado}: ${envioFinal === 0 ? "GRATIS" : "$" + envioFinal.toFixed(2)}`;
+  msg += `\n💰 *Total: $${total.toFixed(2)} MXN*\n\n¿Me confirmas disponibilidad y datos de pago?`;
 
   trackEvent("7_pedido_whatsapp_enviado", `Total: $${total.toFixed(2)}`);
   abrirChatWA(msg);
 }
-// ================= CONTACTO Y BOTÓN FLOTANTE =================
+// ================= CONTACTO Y WHATSAPP FLOTANTE =================
 function openDirectWhatsApp() {
   trackEvent("clic_boton_flotante_wa", "Consulta rápida");
   abrirChatWA("Hola Lumi Glow! Me gustaría hacer una consulta sobre sus productos.");
@@ -310,7 +400,6 @@ function sendContactForm(e) {
   e.preventDefault();
   const nombre = document.getElementById("contactName").value.trim();
   const mensaje = document.getElementById("contactMsg").value.trim();
-
   trackEvent("enviar_formulario_contacto", nombre);
   abrirChatWA(`Hola Lumi Glow! Soy *${nombre}*.\n\n${mensaje}`);
 }
@@ -355,23 +444,17 @@ async function openStatsModal() {
 
   if (CONFIG.workerApi) {
     try {
-      const res = await fetch(`${CONFIG.workerApi}?tipo=analitica`, {
-        headers: { "x-admin-pin": pin }
-      });
-
+      const res = await fetch(`${CONFIG.workerApi}?tipo=analitica`, { headers: { "x-admin-pin": pin } });
       if (res.status === 401) {
         sessionStorage.removeItem("lumi_admin_pin");
         closeStatsModal();
         return alert("❌ PIN incorrecto. Acceso denegado.");
       }
-
       if (res.ok) {
         sessionStorage.setItem("lumi_admin_pin", pin);
         logs = await res.json();
       }
-    } catch (err) {
-      console.log("Usando respaldo local:", err);
-    }
+    } catch (err) {}
   }
 
   const clientesUnicos = new Set(logs.map(l => l.sesion)).size;
@@ -409,27 +492,16 @@ async function openStatsModal() {
         <div class="prod-stat-row">
           <span>${nombre}</span>
           <span>👁️ ${datos.vistas} vistas &nbsp;|&nbsp; 🛍️ <strong>${datos.carrito} al carrito</strong></span>
-        </div>
-      `).join("");
+        </div>`).join("");
 
   const recientes = [...logs].reverse().slice(0, 30);
   document.getElementById("statsTableBody").innerHTML = recientes.map(l => {
     const hora = new Date(l.fecha).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    return `
-      <tr>
-        <td>${hora}</td>
-        <td>${l.sesion}</td>
-        <td><strong>${l.paso}</strong></td>
-        <td>${l.detalle}</td>
-      </tr>
-    `;
+    return `<tr><td>${hora}</td><td>${l.sesion}</td><td><strong>${l.paso}</strong></td><td>${l.detalle}</td></tr>`;
   }).join("");
 }
 
-function closeStatsModal() {
-  document.getElementById("statsModal").classList.remove("open");
-}
-
+function closeStatsModal() { document.getElementById("statsModal").classList.remove("open"); }
 function clearAnalytics() {
   if (confirm("¿Seguro que deseas borrar el historial local de clics?")) {
     localStorage.removeItem("store_analytics");
@@ -437,7 +509,7 @@ function clearAnalytics() {
   }
 }
 
-// ================= CARGA DE CATÁLOGO E INICIALIZACIÓN =================
+// ================= CARGA DE CATÁLOGO Y BANNER =================
 async function cargarCatalogoDesdeSheets() {
   const grid = document.getElementById("productGrid");
   grid.innerHTML = `<p style="text-align:center; grid-column: 1/-1; padding: 40px; color: #777;">✨ Cargando catálogo actualizado...</p>`;
@@ -446,7 +518,7 @@ async function cargarCatalogoDesdeSheets() {
     const res = await fetch(`${CONFIG.workerApi}?tipo=productos`);
     if (res.ok) {
       PRODUCTOS = await res.json();
-      initCategories();
+      initFilters();
       renderProducts();
     } else {
       grid.innerHTML = `<p style="text-align:center; grid-column: 1/-1; color: #b91c1c;">No se pudo cargar el catálogo.</p>`;
@@ -455,11 +527,6 @@ async function cargarCatalogoDesdeSheets() {
     grid.innerHTML = `<p style="text-align:center; grid-column: 1/-1; color: #b91c1c;">Error de conexión con el servidor.</p>`;
   }
 }
-
-document.getElementById("searchInput").addEventListener("input", (e) => {
-  if (e.target.value.trim()) switchTab("productos");
-  renderProducts();
-});
 
 async function cargarBannerDesdeSheets() {
   try {
@@ -476,13 +543,22 @@ async function cargarBannerDesdeSheets() {
             <h3>${b.titulo}</h3>
             <p>${b.subtitulo}</p>
           </div>
-          <button class="promo-btn" onclick="filterCategory('${b.categoriaFiltro}')">Ver promoción</button>
-        </div>
-      `;
+          <button class="promo-btn" onclick="activarPromocion('${b.categoriaFiltro}')">Ver promoción</button>
+        </div>`;
     }
   } catch (err) {}
 }
 
+function activarPromocion(cat) {
+  trackEvent("clic_banner_promocional", cat);
+  filterCategory(cat);
+  document.getElementById("catalogTitle").scrollIntoView({ behavior: "smooth" });
+}
+
+document.getElementById("searchInput").addEventListener("input", (e) => {
+  if (e.target.value.trim()) switchTab("productos");
+  renderProducts();
+});
 
 trackEvent("0_visita_tienda", "Entró a la tienda");
 updateCartUI();

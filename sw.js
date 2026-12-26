@@ -1,4 +1,4 @@
-const CACHE_NAME = "lumi-glow-v5";
+const CACHE_NAME = "lumi-glow-v6";
 const ASSETS = [
   "./",
   "./index.html",

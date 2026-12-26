@@ -4,38 +4,36 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Lumi Glow | Korean Skin Care</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="img/logo.png">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#c59b52">
-  
- <script type="text/javascript">
-    (function(c,l,a,r,i,t,y){
-        c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
-        t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
-        y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
-    })(window, document, "clarity", "script", "zxsdlw2pp8");
- </script>
-
-
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
-  <div class="top-bar">✨ ENVÍO GRATIS en compras mayores a $1599 MXN | Cupón: <strong>LUMI10</strong></div>
+  <div class="top-bar">✨ ENVÍO GRATIS en compras mayores a $1,499 MXN | Cupón: <strong>LUMI10</strong></div>
 
   <header>
     <div class="header-main">
+      <!-- Botón 3 rayitas para móvil -->
+      <button class="hamburger-btn" onclick="toggleMobileMenu(true)" aria-label="Menú">☰</button>
+
       <div class="logo" style="cursor: pointer;">
-     <img src="img/logo.png" alt="Lumi Glow">
-     </div>
-      <div class="search-box">
-        <input type="text" id="searchInput" placeholder="Buscar productos (ej. labial, serum...)">
+        <img src="img/logo.png" alt="Lumi Glow">
       </div>
+
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="¿Qué estás buscando? (ej. serum, tocobo...)">
+      </div>
+
       <button class="cart-btn" onclick="toggleCart(true)">
-        🛍️ Carrito <span class="cart-count" id="cartCount">0</span>
+        🛍️ <span class="cart-count" id="cartCount">0</span>
+        <span class="cart-header-total" id="headerCartTotal">$0.00</span>
       </button>
     </div>
 
-    <nav id="mainNav">
+    <!-- Menú horizontal en computadora -->
+    <nav class="desktop-nav">
       <button class="tab-btn active" id="tabInicio" onclick="switchTab('inicio')">Inicio</button>
       <button class="tab-btn" id="tabProductos" onclick="switchTab('productos')">Productos</button>
       <button class="tab-btn" id="tabContacto" onclick="switchTab('contacto')">Contacto</button>
@@ -43,6 +41,22 @@
       <div id="categoryNav" class="cat-list"></div>
     </nav>
   </header>
+
+  <!-- MENÚ DESPLEGABLE MÓVIL (3 RAYITAS) -->
+  <div class="overlay" id="mobileMenuOverlay" onclick="toggleMobileMenu(false)"></div>
+  <aside class="mobile-drawer" id="mobileMenuDrawer">
+    <div class="drawer-header">
+      <h3>Menú</h3>
+      <button class="close-btn" onclick="toggleMobileMenu(false)">×</button>
+    </div>
+    <div class="mobile-menu-links">
+      <button onclick="switchTab('inicio'); toggleMobileMenu(false)">🏠 Inicio</button>
+      <button onclick="filterCategory('Todos'); toggleMobileMenu(false)">✨ Todos los Productos</button>
+      <button onclick="switchTab('contacto'); toggleMobileMenu(false)">📩 Contacto</button>
+      <div class="mobile-menu-subtitle">Categorías</div>
+      <div id="mobileCategoryList" class="mobile-cat-links"></div>
+    </div>
+  </aside>
 
   <!-- VISTA 1: INICIO -->
   <section id="viewInicio" class="home-hero">
@@ -53,13 +67,70 @@
     <button class="btn-explore" onclick="switchTab('productos')">Ver Catálogo de Productos</button>
   </section>
 
-  <!-- VISTA 2: PRODUCTOS -->
+  <!-- VISTA 2: CATÁLOGO ESTILO BARI GLOW (SIDEBAR + GRID) -->
   <main id="viewProductos" class="container" style="display: none;">
     <div id="promoBanner"></div>
-    <h2 class="section-title" id="catalogTitle">Todos los Productos</h2>
-    <div class="grid" id="productGrid"></div>
-  </main>
 
+    <!-- Ruta de navegación -->
+    <div class="breadcrumb" id="breadcrumbText">Inicio > Productos</div>
+
+    <!-- Barra superior del catálogo -->
+    <div class="catalog-toolbar">
+      <div class="toolbar-left">
+        <h2 id="catalogTitle">Productos</h2>
+        <span class="product-counter" id="productCounter">0 productos</span>
+      </div>
+
+      <div class="toolbar-right">
+        <button class="mobile-filter-btn" onclick="toggleFilterDrawer(true)">⚙️ Filtrar</button>
+        <label for="sortSelect" class="sort-label">Ordenar por:</label>
+        <select id="sortSelect" onchange="renderProducts()">
+          <option value="az">A - Z</option>
+          <option value="za">Z - A</option>
+          <option value="price-asc">Precio: menor a mayor</option>
+          <option value="price-desc">Precio: mayor a menor</option>
+          <option value="newest">Más nuevo al más viejo</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Contenedor 2 columnas: Filtros a la izquierda, Productos a la derecha -->
+    <div class="catalog-layout">
+      <div class="overlay" id="filterOverlay" onclick="toggleFilterDrawer(false)"></div>
+      <aside class="filters-sidebar" id="filtersSidebar">
+        <div class="filter-drawer-header">
+          <h3>Filtrar por</h3>
+          <button class="close-btn" onclick="toggleFilterDrawer(false)">×</button>
+        </div>
+
+        <div class="filter-group">
+          <h4>Categorías</h4>
+          <ul class="filter-list" id="sidebarCategories"></ul>
+        </div>
+
+        <div class="filter-group">
+          <h4>Marca</h4>
+          <div class="filter-brands" id="sidebarBrands"></div>
+        </div>
+
+        <div class="filter-group">
+          <h4>Precio</h4>
+          <div class="price-filter-inputs">
+            <input type="number" id="minPriceInput" placeholder="Desde $">
+            <input type="number" id="maxPriceInput" placeholder="Hasta $">
+          </div>
+          <div class="price-filter-btns">
+            <button class="btn-apply-filter" onclick="renderProducts(); toggleFilterDrawer(false)">Aplicar</button>
+            <button class="btn-clear-filter" onclick="resetAllFilters()">Limpiar</button>
+          </div>
+        </div>
+      </aside>
+
+      <div class="catalog-main">
+        <div class="grid" id="productGrid"></div>
+      </div>
+    </div>
+  </main>
   <!-- VISTA 3: CONTACTO -->
   <section id="viewContacto" class="contact-section" style="display: none;">
     <div class="contact-card">
@@ -113,26 +184,36 @@
     </div>
   </div>
 
-  <!-- CARRITO LATERAL -->
+  <!-- CARRITO LATERAL CON CÁLCULO DE ENVÍO -->
   <div class="overlay" id="overlay" onclick="toggleCart(false)"></div>
   <aside class="drawer" id="cartDrawer">
     <div class="drawer-header">
-      <h3>Tu Carrito</h3>
+      <h3>Carrito de compras</h3>
       <button class="close-btn" onclick="toggleCart(false)">×</button>
     </div>
     <div class="shipping-bar" id="shippingBar"></div>
     <div class="drawer-items" id="cartItems"></div>
     <div class="drawer-footer">
+      <!-- Cálculo de envío por CP -->
+      <div class="cp-box">
+        <input type="text" id="cpInput" maxlength="5" placeholder="Tu Código Postal (ej. 22000)">
+        <button onclick="calcularEnvioCP()">Calcular</button>
+      </div>
+      <div class="shipping-result" id="shippingResultText"></div>
+
       <div class="coupon-box">
         <input type="text" id="couponInput" placeholder="Cupón (ej. LUMI10)">
         <button onclick="applyCoupon()">Aplicar</button>
       </div>
       <div class="summary-row"><span>Subtotal:</span><span id="subtotalText">$0.00</span></div>
+      <div class="summary-row" id="shippingCostRow" style="display:none;">
+        <span>Costo de envío:</span><span id="shippingCostText">$0.00</span>
+      </div>
       <div class="summary-row discount-row" id="discountRow">
         <span>Descuento:</span><span id="discountText">-$0.00</span>
       </div>
       <div class="summary-row summary-total"><span>Total:</span><span id="totalText">$0.00 MXN</span></div>
-      <button class="btn-wa" onclick="sendWhatsApp()">📲 Pedir por WhatsApp</button>
+      <button class="btn-wa" onclick="sendWhatsApp()">📲 Iniciar compra por WhatsApp</button>
     </div>
   </aside>
 
@@ -174,11 +255,9 @@
   <script src="productos.js"></script>
   <script src="app.js"></script>
   <script>
-  	if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
-	  }
-</script>
-
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  </script>
 </body>
 </html>
-
